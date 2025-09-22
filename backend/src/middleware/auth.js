@@ -1,0 +1,167 @@
+const jwt = require('jsonwebtoken');
+const pool = require('../db/db');
+
+// Main authentication middleware - UPDATED to check for deleted users
+const authenticateToken = async (req, res, next) => {
+  try {
+    const authHeader = req.headers['authorization'];
+    const token = authHeader && authHeader.split(' ')[1];
+
+    if (!token) {
+      return res.status(401).json({
+        success: false,
+        error: 'Access token required'
+      });
+    }
+
+    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    
+    // Verify user still exists and is not deleted
+    const userResult = await pool.query(
+      'SELECT id, email FROM users WHERE id = $1',
+      [decoded.userId]
+    );
+    
+    if (userResult.rows.length === 0) {
+      return res.status(401).json({
+        success: false,
+        error: 'User not found'
+      });
+    }
+    
+    
+    // Normalize user shape so downstream code can use req.user.id
+    req.user = { ...decoded, id: decoded.userId };
+    req.userId = decoded.userId; // Add userId for consistency
+    
+    console.log(`✅ Authenticated user: ${decoded.email} (ID: ${decoded.userId})`);
+    next();
+  } catch (err) {
+    console.error('🚨 Authentication middleware error:', {
+      message: err.message,
+      name: err.name,
+      stack: err.stack
+    });
+    handleJWTError(err, res);
+  }
+};
+
+// Socket authentication middleware - UPDATED to check for deleted users
+const authenticateSocketToken = async (token) => {
+  try {
+    if (!token) {
+      throw new Error('No token provided');
+    }
+    
+    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    
+    // Verify user still exists and is not deleted
+    const userResult = await pool.query(
+      'SELECT id, email FROM users WHERE id = $1',
+      [decoded.userId]
+    );
+    
+    if (userResult.rows.length === 0) {
+      throw new Error('User not found');
+    }
+    
+    
+    // Ensure common id field exists for downstream consumers
+    return { ...decoded, id: decoded.userId };
+  } catch (err) {
+    throw new Error(`Socket authentication failed: ${err.message}`);
+  }
+};
+
+// Error handler for JWT errors
+const handleJWTError = (err, res) => {
+  console.error('JWT verification error:', err.message);
+
+  if (err.name === 'TokenExpiredError') {
+    return res.status(403).json({
+      success: false,
+      error: 'Token expired. Please login again'
+    });
+  } else if (err.name === 'JsonWebTokenError') {
+    return res.status(403).json({
+      success: false,
+      error: 'Invalid token format'
+    });
+  } else {
+    return res.status(403).json({
+      success: false,
+      error: 'Invalid or expired token'
+    });
+  }
+};
+
+// Optional: Middleware to check if user has a specific role - UPDATED
+const requireRole = (role) => {
+  return async (req, res, next) => {
+    try {
+      // First authenticate the token
+      await authenticateToken(req, res, () => {});
+      
+      // Then check the role
+      if (req.user && req.user.role === role) {
+        next();
+      } else {
+        res.status(403).json({
+          success: false,
+          error: 'Insufficient permissions'
+        });
+      }
+    } catch (error) {
+      res.status(403).json({
+        success: false,
+        error: 'Authentication failed'
+      });
+    }
+  };
+};
+
+// Simple authentication middleware (alternative version) - UPDATED
+const simpleAuth = async (req, res, next) => {
+  try {
+    const token = req.header('Authorization')?.replace('Bearer ', '');
+    
+    if (!token) {
+      return res.status(401).json({ error: 'Access denied. No token provided.' });
+    }
+    
+    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    
+    // Verify user still exists and is not deleted
+    const userResult = await pool.query(
+      'SELECT id, email FROM users WHERE id = $1',
+      [decoded.userId]
+    );
+    
+    if (userResult.rows.length === 0) {
+      return res.status(401).json({
+        success: false,
+        error: 'User not found'
+      });
+    }
+    
+    
+    req.user = { ...decoded, id: decoded.userId };
+    req.userId = decoded.userId;
+    next();
+  } catch (error) {
+    handleJWTError(error, res);
+  }
+};
+
+// Export all authentication functions
+// Add authMiddleware as an alias for authenticateToken for consistency
+const authMiddleware = authenticateToken;
+
+module.exports = {
+  authenticateToken,
+  authMiddleware,
+  authenticateSocketToken,
+  requireRole,
+  simpleAuth,
+  handleJWTError
+};
