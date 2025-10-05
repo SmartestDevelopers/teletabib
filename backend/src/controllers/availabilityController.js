@@ -64,17 +64,22 @@ const availabilityController = {
       const availability = availabilityResult.rows[0];
       
       const appointmentsResult = await pool.query(
-        `SELECT start_time FROM appointments 
+        `SELECT appointment_time, COALESCE(duration_minutes, 30) AS duration_minutes
+         FROM appointments 
          WHERE doctor_id = $1 AND appointment_date = $2 AND status != 'cancelled'`,
         [doctorId, date]
       );
       
-      const bookedSlots = appointmentsResult.rows.map(row => row.start_time);
+      // Build booked intervals with start and end time based on duration
+      const bookedIntervals = appointmentsResult.rows.map(row => ({
+        start: row.appointment_time, // HH:MM:SS
+        end: addMinutes(row.appointment_time, row.duration_minutes) // HH:MM:SS
+      }));
       
       const availableSlots = generateTimeSlots(
         availability.start_time, 
         availability.end_time, 
-        bookedSlots
+        bookedIntervals
       );
       
       res.json({
@@ -255,28 +260,47 @@ const availabilityController = {
 };
 
 // Helper function
-function generateTimeSlots(startTime, endTime, bookedSlots, slotDuration = 30) {
+function generateTimeSlots(startTime, endTime, bookedIntervals, slotDuration = 30) {
   const slots = [];
   const start = new Date(`2000-01-01T${startTime}`);
   const end = new Date(`2000-01-01T${endTime}`);
-  
+
   let current = new Date(start);
-  
+
   while (current < end) {
     const endSlot = new Date(current.getTime() + slotDuration * 60000);
-    
+
     if (endSlot <= end) {
-      const timeString = current.toTimeString().slice(0, 8);
-      
-      if (!bookedSlots.includes(timeString)) {
-        slots.push(timeString);
+      const slotStart = current.toTimeString().slice(0, 8); // HH:MM:SS
+      const slotEnd = endSlot.toTimeString().slice(0, 8);
+
+      // Exclude slot if it overlaps with any booked interval
+      const overlaps = bookedIntervals.some(({ start, end }) => isOverlapping(slotStart, slotEnd, start, end));
+      if (!overlaps) {
+        slots.push(slotStart);
       }
     }
-    
+
     current.setTime(current.getTime() + slotDuration * 60000);
   }
-  
+
   return slots;
+}
+
+// Add minutes to an HH:MM:SS time string
+function addMinutes(timeStr, minutes) {
+  const base = new Date(`2000-01-01T${timeStr}`);
+  const end = new Date(base.getTime() + (parseInt(minutes, 10) || 0) * 60000);
+  return end.toTimeString().slice(0, 8);
+}
+
+// Check overlap between [aStart, aEnd) and [bStart, bEnd)
+function isOverlapping(aStartStr, aEndStr, bStartStr, bEndStr) {
+  const aStart = new Date(`2000-01-01T${aStartStr}`).getTime();
+  const aEnd = new Date(`2000-01-01T${aEndStr}`).getTime();
+  const bStart = new Date(`2000-01-01T${bStartStr}`).getTime();
+  const bEnd = new Date(`2000-01-01T${bEndStr}`).getTime();
+  return aStart < bEnd && bStart < aEnd;
 }
 
 module.exports = availabilityController;

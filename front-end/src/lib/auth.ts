@@ -35,7 +35,7 @@ export type VerifyOtpResponse = SignInResponse
 const STORAGE_KEY = 'teletabib_token'
 
 export function getApiBaseUrl(): string {
-  return process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:5001/api'
+  return process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:5002/api'
 }
 
 // Enhanced axios instance with better error handling
@@ -576,14 +576,18 @@ export async function retryOperation<T>(
 
 // ---------------- Appointments API ----------------
 export async function bookAppointment(appointmentData: {
-  doctorId: number
+  doctorId: string | number
   date: string
   time: string
   type: string
   notes?: string
 }) {
   // Input validation
-  if (!appointmentData.doctorId || appointmentData.doctorId <= 0) {
+  if (
+    appointmentData.doctorId === undefined ||
+    appointmentData.doctorId === null ||
+    (typeof appointmentData.doctorId === 'string' && appointmentData.doctorId.trim() === '')
+  ) {
     throw new Error('Valid doctor ID is required')
   }
   
@@ -613,11 +617,34 @@ export async function bookAppointment(appointmentData: {
     throw new Error('Appointment date cannot be in the past')
   }
 
+  // Normalize time to HH:mm (strip seconds if present)
+  const normalizedTime = /^\d{2}:\d{2}:\d{2}$/.test(appointmentData.time)
+    ? appointmentData.time.slice(0, 5)
+    : (/^\d{2}:\d{2}$/.test(appointmentData.time) ? appointmentData.time : appointmentData.time)
+
+  // Map UI type to backend allowed enum
+  const typeMap: Record<string, string> = {
+    'Consultation': 'consultation',
+    'Follow-up': 'follow_up',
+    'Emergency': 'emergency',
+    'Routine Check-up': 'routine_checkup',
+  }
+  const consultationType = typeMap[appointmentData.type] || 'consultation'
+
   return withRetry(async () => {
     try {
+      // Map to backend payload keys (camelCase as per validator)
+      const payload = {
+        doctorId: appointmentData.doctorId,
+        appointmentDate: appointmentData.date,
+        startTime: normalizedTime,
+        consultationType,
+        notes: appointmentData.notes || ''
+      }
+      console.log('🛰️ Booking payload:', payload)
       const response = await apiClient.post(
         `${getApiBaseUrl()}/appointments/book`,
-        appointmentData
+        payload
       )
       return response.data
     } catch (error: unknown) {
@@ -699,7 +726,7 @@ export async function getDoctorAppointments(status?: string, date?: string, page
       }
       
       const response = await apiClient.get(
-        `${getApiBaseUrl()}/appointments/doctor-appointments?${params.toString()}`
+        `${getApiBaseUrl()}/appointments/doctor?${params.toString()}`
       )
       return response.data
     } catch (error: unknown) {

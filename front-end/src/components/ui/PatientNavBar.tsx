@@ -2,9 +2,10 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { cn } from '@/lib/utils'
 import { useAuth } from '@/lib/hooks/useAuth'
+import { getMyAppointments } from '@/lib/auth'
 import {
   Home,
   Calendar,
@@ -26,9 +27,9 @@ type NavItem = {
   badge?: number
 }
 
-const navItems: NavItem[] = [
+const baseNavItems: NavItem[] = [
   { label: 'Dashboard', href: '/patient', icon: Home },
-  { label: 'Appointments', href: '/patient/appointments', icon: Calendar, badge: 1 },
+  { label: 'Appointments', href: '/patient/appointments', icon: Calendar },
   { label: 'Find Doctors', href: '/patient/doctors', icon: Search },
   { label: 'Labs', href: '/labs', icon: FlaskConical },
   { label: 'Profile', href: '/patient/profile', icon: User },
@@ -40,6 +41,40 @@ export default function PatientNavBar({ className }: { className?: string }) {
   const [open, setOpen] = useState(false)
   const [userDropdownOpen, setUserDropdownOpen] = useState(false)
   const { user, getDisplayName, logout, loading } = useAuth()
+  const [appointmentsCount, setAppointmentsCount] = useState<number | null>(null)
+
+  // Fetch appointment count for logged-in patient
+  useEffect(() => {
+    let isMounted = true
+    const fetchCount = async () => {
+      try {
+        if (!user || loading) return
+        // ask for minimal data but get total via pagination
+        const res = await getMyAppointments(undefined, 1, 1)
+        const total = res?.pagination?.total ?? (Array.isArray(res?.appointments) ? res.appointments.length : 0)
+        if (isMounted) setAppointmentsCount(Number(total) || 0)
+      } catch (e) {
+        // Silent fail; keep badge hidden if error
+        if (isMounted) setAppointmentsCount(0)
+      }
+    }
+    fetchCount()
+    return () => {
+      isMounted = false
+    }
+  }, [user, loading])
+
+  const navItems = useMemo(() => {
+    return baseNavItems.map((item) => {
+      if (item.label === 'Appointments') {
+        return {
+          ...item,
+          badge: appointmentsCount && appointmentsCount > 0 ? appointmentsCount : undefined,
+        }
+      }
+      return item
+    })
+  }, [appointmentsCount])
 
   return (
     <header className={cn('sticky top-0 z-40 bg-white/90 backdrop-blur border-b border-gray-200', className)}>
@@ -66,7 +101,7 @@ export default function PatientNavBar({ className }: { className?: string }) {
                 >
                   <Icon className={cn('h-4 w-4', isActive ? 'text-white' : 'text-current')} />
                   <span>{label}</span>
-                  {badge && (
+                  {typeof badge === 'number' && badge > 0 && (
                     <span className={cn(
                       'ml-1 inline-flex items-center justify-center min-w-5 h-5 px-1 text-[10px] font-bold rounded-full',
                       isActive ? 'bg-white text-blue-600' : 'bg-blue-100 text-blue-700'
@@ -169,7 +204,7 @@ export default function PatientNavBar({ className }: { className?: string }) {
                     <Icon className={cn('h-4 w-4', isActive ? 'text-white' : 'text-blue-700')} />
                     <span>{label}</span>
                   </div>
-                  {badge && (
+                  {typeof badge === 'number' && badge > 0 && (
                     <span className={cn(
                       'px-2 py-0.5 text-xs font-bold rounded-full',
                       isActive ? 'bg-white text-blue-600' : 'bg-blue-100 text-blue-700'

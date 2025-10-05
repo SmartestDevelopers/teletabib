@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Button } from './button'
 import { Input } from './input'
 import { Label } from './label'
@@ -22,7 +22,7 @@ interface AppointmentModalProps {
 }
 
 interface AppointmentData {
-  doctorId: number
+  doctorId: string | number
   doctorName: string
   date: string
   time: string
@@ -41,8 +41,8 @@ export default function AppointmentModal({
   const [type, setType] = useState('Consultation')
   const [notes, setNotes] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
-
-  if (!isOpen || !doctor) return null
+  const [availableSlots, setAvailableSlots] = useState<string[]>([])
+  const [isLoadingSlots, setIsLoadingSlots] = useState(false)
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -78,9 +78,61 @@ export default function AppointmentModal({
       
       console.log('✅ Appointment confirmed, closing modal')
       handleClose()
-    } catch (error) {
+    } catch (error: any) {
       console.error('❌ Error scheduling appointment:', error)
-      alert('Failed to schedule appointment. Please try again.')
+      console.error('Full error object:', {
+        message: error?.message,
+        response: error?.response,
+        code: error?.code,
+        config: error?.config,
+        stack: error?.stack
+      })
+      
+      // Check the actual error response to provide appropriate feedback
+      let errorMessage = 'Failed to schedule appointment. Please try again.'
+      let shouldRefreshSlots = false
+      
+      if (error?.response?.data?.error || error?.message) {
+        const serverError = error?.response?.data?.error || error?.message || ''
+        
+        // Check if it's specifically a slot unavailability error
+        if (serverError.toLowerCase().includes('slot') && 
+            (serverError.toLowerCase().includes('taken') || 
+             serverError.toLowerCase().includes('unavailable') ||
+             serverError.toLowerCase().includes('booked'))) {
+          errorMessage = 'Selected time slot is no longer available. Please choose another slot.'
+          shouldRefreshSlots = true
+        } else if (serverError.toLowerCase().includes('authentication') || 
+                   serverError.toLowerCase().includes('token')) {
+          errorMessage = 'Your session has expired. Please log in again.'
+        } else if (serverError.toLowerCase().includes('network') || 
+                   serverError.toLowerCase().includes('timeout')) {
+          errorMessage = 'Network error. Please check your connection and try again.'
+        } else if (serverError.toLowerCase().includes('validation')) {
+          errorMessage = 'Please check all required fields and try again.'
+        } else if (serverError.trim()) {
+          // Use the server error message if it's meaningful
+          errorMessage = serverError
+        }
+      }
+      
+      // Only refresh slots if it's specifically a slot availability issue
+      if (shouldRefreshSlots && doctor && date) {
+        try {
+          setIsLoadingSlots(true)
+          const { getAvailableSlots } = await import('@/lib/dataService')
+          const slots = await getAvailableSlots(doctor.id, date)
+          setAvailableSlots(slots)
+          // Clear the time if it is no longer available
+          setTime((prev) => (prev && !slots.includes(prev) ? '' : prev))
+        } catch (e) {
+          console.error('Failed to refresh available slots after booking error', e)
+        } finally {
+          setIsLoadingSlots(false)
+        }
+      }
+      
+      alert(errorMessage)
     } finally {
       console.log('🔄 Resetting submission state')
       setIsSubmitting(false)
@@ -108,11 +160,33 @@ export default function AppointmentModal({
     'Specialist Visit'
   ]
 
-  const timeSlots = [
-    '09:00', '09:30', '10:00', '10:30', '11:00', '11:30',
-    '12:00', '12:30', '13:00', '13:30', '14:00', '14:30',
-    '15:00', '15:30', '16:00', '16:30', '17:00'
-  ]
+  // Fetch available slots when date changes
+  useEffect(() => {
+    const fetchSlots = async () => {
+      try {
+        if (!doctor || !date) {
+          setAvailableSlots([])
+          return
+        }
+        setIsLoadingSlots(true)
+        const { getAvailableSlots } = await import('@/lib/dataService')
+        const slots = await getAvailableSlots(doctor.id, date)
+        setAvailableSlots(slots)
+      } catch (e) {
+        console.error('Failed to load available slots', e)
+        setAvailableSlots([])
+      } finally {
+        setIsLoadingSlots(false)
+        // Reset selected time if it is no longer available
+        setTime((prev) => (prev && !availableSlots.includes(prev) ? '' : prev))
+      }
+    }
+    fetchSlots()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [date, doctor?.id])
+
+  // Return null after all hooks have been called
+  if (!isOpen || !doctor) return null
 
   return (
     <div className="fixed inset-0 backdrop-blur-sm bg-black/30 flex items-center justify-center p-4 z-50">
@@ -175,15 +249,19 @@ export default function AppointmentModal({
                   value={time}
                   onChange={(e) => setTime(e.target.value)}
                   required
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  disabled={!date || isLoadingSlots}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50"
                 >
-                  <option value="">Select time</option>
-                  {timeSlots.map((slot) => (
+                  <option value="">{isLoadingSlots ? 'Loading slots...' : 'Select time'}</option>
+                  {availableSlots.map((slot) => (
                     <option key={slot} value={slot}>
                       {slot}
                     </option>
                   ))}
                 </select>
+                {!isLoadingSlots && date && availableSlots.length === 0 && (
+                  <p className="text-xs text-red-600">No available slots for the selected date.</p>
+                )}
               </div>
             </div>
 

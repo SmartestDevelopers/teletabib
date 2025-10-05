@@ -55,7 +55,7 @@ const authController = {
       // Store user data temporarily (NOT in database yet)
       const tempUser = {
         email,
-        password_hash: hashedPassword,
+        password: hashedPassword,
         name,
         contact_number,
         phone,
@@ -127,10 +127,10 @@ const authController = {
       
       // OTP verified - Create user in database
       const newUser = await pool.query(
-        `INSERT INTO users (email, password_hash, name, contact_number, phone, verified)
+        `INSERT INTO users (email, password, name, contact_number, phone, verified)
          VALUES ($1, $2, $3, $4, $5, $6)
          RETURNING id, email, name, contact_number, phone`,
-        [tempUser.email, tempUser.password_hash, tempUser.name, 
+        [tempUser.email, tempUser.password, tempUser.name, 
          tempUser.contact_number, tempUser.phone, true]
       );
       
@@ -236,13 +236,13 @@ const authController = {
       const user = userResult.rows[0];
       
       // Verify password
-      if (!password || !user.password_hash) {
+      if (!password || !user.password) {
         return res.status(401).json({
           success: false,
           error: 'Invalid email or password'
         });
       }
-      const isMatch = await bcrypt.compare(password, user.password_hash);
+      const isMatch = await bcrypt.compare(password, user.password);
       if (!isMatch) {
         return res.status(401).json({ 
           success: false,
@@ -322,7 +322,7 @@ const authController = {
       // Verify password if provided
       if (password) {
         const userResult = await client.query(
-          'SELECT password_hash FROM users WHERE id = $1',
+          'SELECT password FROM users WHERE id = $1',
           [userId]
         );
         
@@ -334,7 +334,7 @@ const authController = {
           });
         }
         
-        const isMatch = await bcrypt.compare(password, userResult.rows[0].password_hash);
+        const isMatch = await bcrypt.compare(password, userResult.rows[0].password);
         if (!isMatch) {
           await client.query('ROLLBACK');
           return res.status(401).json({

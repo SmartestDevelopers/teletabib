@@ -1,11 +1,11 @@
 // /backend/src/validators/availabilityValidator.js
-const { body, param, validationResult } = require('express-validator');
+const { body, param, query, validationResult } = require('express-validator');
 const { ValidationError } = require('../utils/errors/AppError');
 
 const validateDoctorId = [
   param('doctorId')
-    .isInt({ min: 1 })
-    .withMessage('Valid doctor ID is required'),
+    .matches(/^[0-9a-fA-F-]{36}$/)
+    .withMessage('Valid doctor ID (UUID-like) is required'),
   
   (req, res, next) => {
     const errors = validationResult(req);
@@ -44,7 +44,7 @@ const validateAvailabilitySlot = [
 ];
 
 const validateDateQuery = [
-  body('date')
+  query('date')
     .optional()
     .isISO8601()
     .withMessage('Valid date format required (YYYY-MM-DD)'),

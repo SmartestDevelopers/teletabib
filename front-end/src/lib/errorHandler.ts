@@ -156,11 +156,11 @@ export function classifyError(error: unknown): TeleTabibError {
     
     // Validation errors
     if (status === HTTP_STATUS.BAD_REQUEST || status === HTTP_STATUS.UNPROCESSABLE_ENTITY) {
-      const responseData = data as { error?: string; errors?: Array<{ field: string; message: string }> } | undefined;
+      const responseData = data as { error?: string; message?: string; errors?: Array<{ field: string; message: string }> } | undefined;
       console.log('Validation error response data:', responseData);
       return {
         type: 'validation',
-        message: responseData?.error || 'Invalid input. Please check your data.',
+        message: responseData?.error || responseData?.message || 'Invalid input. Please check your data.',
         code: ErrorCodes.VALIDATION_ERROR,
         status,
         errors: responseData?.errors || [],

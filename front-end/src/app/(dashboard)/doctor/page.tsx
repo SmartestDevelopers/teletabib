@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { 
   Calendar, 
@@ -17,6 +17,7 @@ import { Input } from '@/components/ui/input'
 import { clearToken } from '@/lib/auth'
 import Link from 'next/link'
 import doctorDashboardData from '@/data/dashboard/doctor-dashboard.json'
+import { useAuth } from '@/lib/hooks/useAuth'
 
 // Data loaded from JSON file (data only, no presentation)
 const data = doctorDashboardData as unknown as {
@@ -37,6 +38,7 @@ const statConfig = [
 export default function DoctorDashboard() {
   const [searchQuery, setSearchQuery] = useState('')
   const router = useRouter()
+  const { getDisplayName } = useAuth()
 
   const handleLogout = () => {
     clearToken()
@@ -56,7 +58,21 @@ export default function DoctorDashboard() {
       bgColor: cfg.bgColor,
       color: cfg.color
     }))
-  const upcomingAppointments = data.upcomingAppointments
+  const [upcomingAppointments, setUpcomingAppointments] = useState<any[]>([])
+
+  // Load doctor's upcoming appointments dynamically
+  useEffect(() => {
+    (async () => {
+      try {
+        const { fetchDoctorAppointments } = await import('@/lib/dataService')
+        const res = await fetchDoctorAppointments('scheduled', undefined, 1, 5)
+        setUpcomingAppointments(Array.isArray(res) ? res : [])
+      } catch (e) {
+        console.error('Failed to load doctor appointments:', e)
+        setUpcomingAppointments([])
+      }
+    })()
+  }, [])
   const recentPatients = data.recentPatients
 
   return (
@@ -64,8 +80,8 @@ export default function DoctorDashboard() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900">Admin/Doctor Dashboard</h1>
-          <p className="text-gray-600 mt-1">Welcome back, Dr. Admin</p>
+          <h1 className="text-3xl font-bold text-gray-900">Doctor Dashboard</h1>
+          <p className="text-gray-600 mt-1">Welcome back, Dr. {getDisplayName()}</p>
         </div>
         <div className="flex items-center gap-3">
           <div className="relative">
@@ -131,12 +147,12 @@ export default function DoctorDashboard() {
                     </span>
                   </div>
                   <div>
-                    <p className="font-medium text-gray-900">{appointment.patientName}</p>
-                    <p className="text-sm text-gray-600">{appointment.type}</p>
+                    <p className="font-medium text-gray-900">{appointment.patientName || `${appointment.patient_first_name ?? ''} ${appointment.patient_last_name ?? ''}`.trim()}</p>
+                    <p className="text-sm text-gray-600">{appointment.type || 'Consultation'}</p>
                   </div>
                 </div>
                 <div className="text-right">
-                  <p className="font-medium text-gray-900">{appointment.time}</p>
+                  <p className="font-medium text-gray-900">{appointment.time || appointment.appointment_time}</p>
                   <div className="flex items-center gap-1 mt-1">
                     {appointment.status === 'confirmed' ? (
                       <CheckCircle className="h-4 w-4 text-green-600" />

@@ -526,24 +526,13 @@ export function generateTimeSlots(startHour: number, endHour: number, interval: 
 
 // Doctor search functions
 export async function searchDoctors(query: string, filterBy: 'specialization' | 'city' | 'all' = 'all'): Promise<Doctor[]> {
-  // Check network connectivity first
-  const isConnected = await checkNetworkConnectivity()
-  if (!isConnected) {
-    console.warn('No network connection, using fallback data')
-    return getFallbackDoctors(query, filterBy)
-  }
-
   return handleApiCall(
     async () => {
       const response = await apiSearchDoctors(query, filterBy)
       return response.data || []
     },
     'Search Doctors'
-  ).catch(error => {
-    console.error('Error searching doctors:', error)
-    // Fallback to mock data if API fails
-    return getFallbackDoctors(query, filterBy)
-  })
+  )
 }
 
 // Fallback function for when API fails
@@ -639,131 +628,64 @@ export async function getDoctorsByCity(city: string): Promise<Doctor[]> {
 }
 
 export async function getAllDoctors(page: number = 1, limit: number = 50): Promise<Doctor[]> {
-  // Check network connectivity first
-  const isConnected = await checkNetworkConnectivity()
-  if (!isConnected) {
-    console.warn('No network connection, using fallback data')
-    return mockDoctors
-  }
-
-    return handleApiCall(
-      async () => {
-        const response = await apiGetAllDoctors(page, limit)
-        return response.data || []
-      },
-      'Get All Doctors'
-    ).catch(error => {
-      console.error('Error fetching doctors:', error)
-      // Fallback to fallback data if API fails
-      return getFallbackDoctors('', 'all')
-    })
+  return handleApiCall(
+    async () => {
+      const response = await apiGetAllDoctors(page, limit)
+      return response.data || []
+    },
+    'Get All Doctors'
+  )
 }
 
 export async function getDoctorById(id: number): Promise<Doctor | null> {
-  // Check network connectivity first
-  const isConnected = await checkNetworkConnectivity()
-  if (!isConnected) {
-    console.warn('No network connection, using fallback data')
-    return mockDoctors.find(d => d.id === id) ?? null
-  }
-
-    return handleApiCall(
-      async () => {
-        const response = await apiGetDoctorById(id)
-        return response.data || null
-      },
-      'Get Doctor By ID'
-    ).catch(error => {
-      console.error('Error fetching doctor:', error)
-      // Fallback to fallback data if API fails
-      return getFallbackDoctors('', 'all').find(d => d.id === id) ?? null
-    })
+  return handleApiCall(
+    async () => {
+      const response = await apiGetDoctorById(id)
+      return response.data || null
+    },
+    'Get Doctor By ID'
+  )
 }
 
 export async function getAllSpecializations(): Promise<string[]> {
-  // Check network connectivity first
-  const isConnected = await checkNetworkConnectivity()
-  if (!isConnected) {
-    console.warn('No network connection, using fallback data')
-    return Array.from(new Set(getFallbackDoctors('', 'all').map(d => d.specialization))).sort()
-  }
-
   return handleApiCall(
     async () => {
       const response = await apiGetAllSpecializations()
       return response.data || []
     },
     'Get All Specializations'
-    ).catch(error => {
-      console.error('Error fetching specializations:', error)
-      // Fallback to fallback data if API fails
-      return Array.from(new Set(getFallbackDoctors('', 'all').map(d => d.specialization))).sort()
-    })
+  )
 }
 
 export async function getAllCities(): Promise<string[]> {
-  // Check network connectivity first
-  const isConnected = await checkNetworkConnectivity()
-  if (!isConnected) {
-    console.warn('No network connection, using fallback data')
-    return Array.from(new Set(getFallbackDoctors('', 'all').map(d => d.city))).sort()
-  }
-
   return handleApiCall(
     async () => {
       const response = await apiGetAllCities()
       return response.data || []
     },
     'Get All Cities'
-    ).catch(error => {
-      console.error('Error fetching cities:', error)
-      // Fallback to fallback data if API fails
-      return Array.from(new Set(getFallbackDoctors('', 'all').map(d => d.city))).sort()
-    })
+  )
 }
 
 export async function getAvailableSlots(doctorId: number, date: string): Promise<string[]> {
-  // Check network connectivity first
-  const isConnected = await checkNetworkConnectivity()
-  if (!isConnected) {
-    console.warn('No network connection, using fallback data')
-    const base = generateTimeSlots(9, 17, 30)
-    return base.filter((_, idx) => (doctorId + idx + date.length) % 2 === 0)
-  }
-
   return handleApiCall(
     async () => {
       const response = await apiGetAvailableSlots(doctorId, date)
-      return response.data || []
+      // Backend returns { success, slots: [] }
+      return response.slots || []
     },
     'Get Available Slots'
-  ).catch(error => {
-    console.error('Error fetching available slots:', error)
-    // Fallback to mock data if API fails
-    const base = generateTimeSlots(9, 17, 30)
-    return base.filter((_, idx) => (doctorId + idx + date.length) % 2 === 0)
-  })
+  )
 }
 
 export async function getDoctorReviews(doctorId: number): Promise<Review[]> {
-  // Check network connectivity first
-  const isConnected = await checkNetworkConnectivity()
-  if (!isConnected) {
-    console.warn('No network connection, using fallback data')
-    return []
-  }
-
-    return handleApiCall(
-      async () => {
-        const response = await apiGetDoctorFeedback(doctorId)
-        return response.data || []
-      },
-      'Get Doctor Reviews'
-    ).catch(error => {
-      console.error('Error fetching doctor reviews:', error)
-      // Fallback to empty reviews if API fails
-      return []
-    })
+  return handleApiCall(
+    async () => {
+      const response = await apiGetDoctorFeedback(doctorId)
+      return response.data || []
+    },
+    'Get Doctor Reviews'
+  )
 }
 
 export async function addDoctorReview(doctorId: number, review: Omit<Review, 'id' | 'doctorId' | 'date'>): Promise<Review> {
@@ -792,7 +714,7 @@ export async function addDoctorReview(doctorId: number, review: Omit<Review, 'id
   })
 }
 
-export async function createAppointment(input: { doctorId: number; date: string; time: string; type: string; notes?: string }): Promise<{ id: string }> {
+export async function createAppointment(input: { doctorId: string | number; date: string; time: string; type: string; notes?: string }): Promise<{ id: string }> {
   console.log('📡 createAppointment called with:', input)
   
   // Input validation
@@ -808,16 +730,7 @@ export async function createAppointment(input: { doctorId: number; date: string;
       return response.data
     },
     'Create Appointment'
-  ).catch(error => {
-    console.error('❌ Error creating appointment:', error)
-    // For development, return a mock response but still show the error
-    const mockResponse = { id: `mock-${input.doctorId}-${Date.now()}` }
-    console.log('🚑 Using mock response for development:', mockResponse)
-    
-    // In production, you'd want to throw the error
-    // For now, let's return the mock to test the UI flow
-    return mockResponse
-  })
+  )
 }
 
 // Transform backend appointment data to frontend format
@@ -893,16 +806,7 @@ export async function fetchAppointments(status?: string, page: number = 1, limit
       return { data: transformedAppointments }
     },
     'Fetch Appointments'
-  ).catch(error => {
-    console.error('❌ Error fetching appointments:', error)
-    console.log('🚑 Falling back to mock data for development')
-    
-    // Generate mock appointments for development
-    const mockAppointments = generateMockAppointments(status)
-    console.log('🌭 Mock appointments generated:', mockAppointments)
-    
-    return { data: mockAppointments }
-  })
+  )
 }
 
 export async function cancelAppointment(appointmentId: number) {
@@ -925,11 +829,7 @@ export async function fetchDoctorAppointments(status?: string, date?: string, pa
       return response.appointments || []
     },
     'Fetch Doctor Appointments'
-  ).catch(error => {
-    console.error('Error fetching doctor appointments:', error)
-    // Fallback to mock data if API fails
-    return mockAppointments.patientAppointments || []
-  })
+  )
 }
 
 // ---------------- Queue Management ----------------

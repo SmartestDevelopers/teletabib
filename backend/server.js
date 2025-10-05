@@ -6,6 +6,9 @@ const path = require('path');
 const { createServer } = require('http');
 require('dotenv').config();
 
+// Import database connection
+require('./src/config/database');
+
 // Import socket server
 const { initializeSocketServer } = require('./src/services/socketServer');
 
@@ -112,7 +115,7 @@ app.use((err, req, res, next) => {
 });
 
 // 10. Start Server
-const PORT = 5001;
+const PORT = process.env.PORT || 5002;
 
 // Create HTTP server
 const server = createServer(app);

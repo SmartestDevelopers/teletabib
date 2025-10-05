@@ -5,8 +5,8 @@ const { ValidationError } = require('../utils/errors/AppError');
 // Payload: { doctorId, appointmentDate, startTime, endTime, consultationType?, notes? }
 const validateCreateAppointment = [
   body('doctorId')
-    .isInt({ min: 1 })
-    .withMessage('Valid doctor ID is required'),
+    .isUUID()
+    .withMessage('Valid doctor ID (UUID) is required'),
 
   body('appointmentDate')
     .isISO8601()
@@ -34,8 +34,8 @@ const validateCreateAppointment = [
 
   body('consultationType')
     .optional()
-    .isIn(['video', 'voice', 'chat'])
-    .withMessage('consultationType must be one of: video, voice, chat'),
+    .isIn(['consultation', 'follow_up', 'emergency', 'routine_checkup', 'vaccination', 'surgery'])
+    .withMessage('consultationType must be one of: consultation, follow_up, emergency, routine_checkup, vaccination, surgery'),
 
   body('notes')
     .optional()
@@ -72,10 +72,11 @@ const validateCreateAppointment = [
 const validateAppointmentId = [
   (req, res, next) => {
     const idStr = req.params.appointmentId || req.params.id;
-    const id = Number(idStr);
-    if (!Number.isInteger(id) || id < 1) {
+    // Check if it's a valid UUID
+    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    if (!uuidRegex.test(idStr)) {
       throw new ValidationError('Validation failed', [{
-        msg: 'Valid appointment ID is required',
+        msg: 'Valid appointment ID (UUID) is required',
         param: 'appointmentId',
         location: 'params'
       }]);

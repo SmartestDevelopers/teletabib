@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -45,7 +45,29 @@ export default function PatientDashboard() {
 
   const healthMetrics = patientData.healthMetrics;
 
-  const upcoming = patientData.upcomingAppointments;
+  const [upcoming, setUpcoming] = useState<any[]>([])
+
+  // Load upcoming appointments dynamically
+  // We show the next few scheduled/confirmed appointments
+  useEffect(() => {
+    (async () => {
+      try {
+        const { fetchAppointments } = await import('@/lib/dataService')
+        const res = await fetchAppointments('scheduled', 1, 5)
+        const data = Array.isArray(res?.data) ? res.data : []
+        // If none scheduled, try confirmed
+        if (data.length === 0) {
+          const alt = await fetchAppointments('confirmed', 1, 5)
+          setUpcoming(Array.isArray(alt?.data) ? alt.data : [])
+        } else {
+          setUpcoming(data)
+        }
+      } catch (e) {
+        console.error('Failed to load upcoming appointments:', e)
+        setUpcoming([])
+      }
+    })()
+  }, [])
 
   const myDoctors = patientData.myDoctors;
 
@@ -316,20 +338,20 @@ export default function PatientDashboard() {
                         <User className="w-6 h-6 text-blue-600" />
                       </div>
                       <div>
-                        <h3 className="font-semibold text-gray-900">{appointment.doctor}</h3>
-                        <p className="text-sm text-gray-600">{appointment.specialty}</p>
+                        <h3 className="font-semibold text-gray-900">{appointment.doctorName || appointment.doctor}</h3>
+                        <p className="text-sm text-gray-600">{appointment.specialty || appointment.doctor_specialization}</p>
                         <div className="flex items-center gap-4 text-xs text-gray-500 mt-1">
                           <span className="flex items-center gap-1">
                             <Calendar className="w-3 h-3" />
-                            {appointment.date}
+                            {appointment.date || appointment.appointment_date}
                           </span>
                           <span className="flex items-center gap-1">
                             <Clock className="w-3 h-3" />
-                            {appointment.time}
+                            {appointment.time || appointment.appointment_time}
                           </span>
                           <span className="flex items-center gap-1">
                             <MapPin className="w-3 h-3" />
-                            {appointment.location}
+                            {appointment.location || 'TeleTabib Online'}
                           </span>
                         </div>
                       </div>

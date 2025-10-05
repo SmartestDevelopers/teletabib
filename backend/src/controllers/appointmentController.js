@@ -5,7 +5,7 @@ const appointmentController = {
   // Book appointment
   bookAppointment: async (req, res, next) => {
     try {
-      const { doctorId, appointmentDate, startTime, endTime, consultationType = 'video', notes } = req.body;
+      const { doctorId, appointmentDate, startTime, endTime, consultationType = 'consultation', notes } = req.body;
       const patientId = req.user.id;
       
       // Use availability window
@@ -275,7 +275,7 @@ const appointmentController = {
   // Get appointment by ID
   getAppointmentById: async (req, res, next) => {
     try {
-      const appointmentId = parseInt(req.params.appointmentId || req.params.id, 10);
+      const appointmentId = req.params.appointmentId || req.params.id;
       const userId = req.user.id;
       const userRole = req.user.role;
 

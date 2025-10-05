@@ -10,6 +10,7 @@ import { Badge } from '@/components/ui/badge'
 import { Calendar, MapPin, Search, Star } from 'lucide-react'
 import AppointmentModal from '@/components/ui/AppointmentModal'
 import { Doctor, createAppointment, getAllDoctors, searchDoctors, getAllSpecializations, getAllCities } from '@/lib/dataService'
+import { runDiagnostics } from '@/utils/diagnostic'
 // Patient area already includes its own navbar via layout
 
 function DoctorsPageContent() {
@@ -117,6 +118,7 @@ function DoctorsPageContent() {
             </select>
           </div>
           <Button onClick={handleSearch} className="bg-gradient-to-r from-blue-600 to-teal-600">Search</Button>
+          <Button onClick={runDiagnostics} variant="outline" className="bg-yellow-50 border-yellow-300 text-yellow-800">🔧 Debug</Button>
         </div>
 
         {/* Quick browse sections */}
@@ -221,7 +223,9 @@ function DoctorsPageContent() {
         onClose={() => setIsAppointmentModalOpen(false)}
         onConfirm={async (data) => {
           try {
-            console.log('🏥 Creating appointment with data:', data)
+console.log('🏥 Creating appointment with data:', data)
+            console.log('🌐 API Base URL:', process.env.NEXT_PUBLIC_API_BASE_URL)
+            
             const result = await createAppointment({ 
               doctorId: data.doctorId, 
               date: data.date, 
@@ -234,6 +238,8 @@ function DoctorsPageContent() {
             alert(`Appointment scheduled with ${data.doctorName} on ${data.date} at ${data.time}`)
           } catch (error) {
             console.error('❌ Failed to create appointment:', error)
+            console.error('❌ Error type:', typeof error)
+            console.error('❌ Error constructor:', error?.constructor?.name)
             // Don't close modal on error, let the modal handle the error display
             throw error // Re-throw so the modal can handle it
           }

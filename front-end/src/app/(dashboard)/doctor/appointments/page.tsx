@@ -10,13 +10,14 @@ import { fetchDoctorAppointments, cancelAppointment } from "@/lib/dataService";
 
 interface Appointment {
   id: number;
-  patient_first_name: string;
-  patient_last_name: string;
-  patient_email: string;
-  patient_phone: string;
+  patient_first_name?: string;
+  patient_last_name?: string;
+  patient_name?: string;
+  patient_email?: string;
+  patient_phone?: string;
   appointment_date: string;
   appointment_time: string;
-  type: string;
+  type?: string;
   status: 'confirmed' | 'pending' | 'cancelled' | 'scheduled' | 'in-progress' | 'completed';
   notes?: string;
   location?: string;
@@ -53,11 +54,11 @@ export default function DoctorAppointments() {
   };
 
   const filteredAppointments = appointments.filter((appointment) => {
-    const patientName = `${appointment.patient_first_name} ${appointment.patient_last_name}`;
-    const matchesSearch = patientName.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    const displayName = appointment.patient_name || `${appointment.patient_first_name || ''} ${appointment.patient_last_name || ''}`.trim();
+    const matchesSearch = displayName.toLowerCase().includes(searchQuery.toLowerCase()) ||
                          (appointment.specialty && appointment.specialty.toLowerCase().includes(searchQuery.toLowerCase())) ||
                          (appointment.location && appointment.location.toLowerCase().includes(searchQuery.toLowerCase()));
-    const matchesType = selectedType === "all" || appointment.type === selectedType;
+    const matchesType = selectedType === "all" || (appointment.type || '').toLowerCase() === selectedType.toLowerCase();
     const matchesStatus = selectedStatus === "all" || appointment.status === selectedStatus;
     
     return matchesSearch && matchesType && matchesStatus;
@@ -200,7 +201,7 @@ export default function DoctorAppointments() {
                         <User className="w-5 h-5 text-blue-600" />
                         <div>
                           <h3 className="font-semibold text-lg">
-                            {appointment.patient_first_name} {appointment.patient_last_name}
+                            {appointment.patient_name || `${appointment.patient_first_name || ''} ${appointment.patient_last_name || ''}`.trim()}
                           </h3>
                           <p className="text-gray-600">{appointment.specialty || 'General Practice'}</p>
                         </div>

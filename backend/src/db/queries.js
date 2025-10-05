@@ -13,6 +13,18 @@ module.exports = {
     }
   },
 
+  // Get user by ID
+  getUserById: async (id) => {
+    const query = 'SELECT * FROM users WHERE id = $1';
+    try {
+      const result = await pool.query(query, [id]);
+      return result;  // ✅ Return full result object, not just rows[0]
+    } catch (error) {
+      console.error('Database query error:', error);
+      throw error;
+    }
+  },
+
   createUser: async (email, password, name, contactNumber) => {
     const query = `
       INSERT INTO users (email, password_hash, name, contact_number, verified)
